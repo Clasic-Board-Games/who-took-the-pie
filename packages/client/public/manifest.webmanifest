@@ -1,0 +1,19 @@
+{
+  "name": "Who Took the Pie?",
+  "short_name": "Who Took the Pie?",
+  "description": "A kid-friendly mystery for 2 to 6: move around a cozy house, ask questions, rule out suspects, rooms and tools, and name who took the pie.",
+  "start_url": "./#lobby",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2b1608",
+  "theme_color": "#2b1608",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "scope": "./"
+}

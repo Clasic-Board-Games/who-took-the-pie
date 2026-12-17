@@ -1,0 +1,25 @@
+{
+  "name": "who-took-the-pie",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Who Took the Pie?: an online shed-your-hand card game for family play, with ranked ladders, house rules and four bot levels",
+  "workspaces": [
+    "packages/rules",
+    "packages/server",
+    "packages/launcher-mock",
+    "packages/client"
+  ],
+  "scripts": {
+    "build": "npm run build -w @pie/rules && npm run build -w @pie/server && npm run build -w @pie/launcher-mock && npm run build -w @pie/client",
+    "test": "npm test -w @pie/rules && npm test -w @pie/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run build -w @pie/rules && concurrently -n launcher,server,client -c blue,green,magenta \"npm run dev -w @pie/launcher-mock\" \"npm run dev -w @pie/server\" \"npm run dev -w @pie/client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
