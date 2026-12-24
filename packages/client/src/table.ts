@@ -7,6 +7,7 @@ import { $, $$, ask, closeModal, esc, initials, toast } from './ui.js';
 import { voice } from './voice.js';
 import { AvDock } from './av-dock.js';
 import { bridge } from './launcher-bridge.js';
+import { rankDelta, rankTag } from './rank-badge.js';
 
 /** What the game's board module gets on every render. */
 export interface Ctx {
@@ -167,7 +168,7 @@ function renderSeats(c: Ctx) {
     const state = p.bot ? `${BOT_LEVELS[p.level]} bot` : s?.autopilot ? 'bot playing' : s?.connected === false ? 'reconnecting' : '';
     const note = board.seatNote(c, i);
     const on = board.isActive ? board.isActive(c, i) : v.cur === i && v.phase.k !== 'over';
-    return `<div class="seat${on ? ' on' : ''}${i === me ? ' me' : ''}" style="--pc:${cols[i]}"><span class="av">${p.bot ? esc(initials(p.name)) : bridge.avatarImg(p.id, p.name) || esc(initials(p.name))}</span><span class="nm"><b>${esc(c.nameOf(i))}</b><small>${esc([note, state].filter(Boolean).join(' · '))}</small></span></div>`;
+    return `<div class="seat${on ? ' on' : ''}${i === me ? ' me' : ''}" style="--pc:${cols[i]}"><span class="av">${p.bot ? esc(initials(p.name)) : bridge.avatarImg(p.id, p.name) || esc(initials(p.name))}</span><span class="nm"><b>${rankTag(p.bot ? null : p.id)}${esc(c.nameOf(i))}</b><small>${esc([note, state].filter(Boolean).join(' · '))}</small></span></div>`;
   }).join(''));
 }
 
@@ -175,7 +176,7 @@ function renderSide(c: Ctx) {
   const { v, cols } = c;
   put('#roster', v.players.map((p, i) => {
     const on = board.isActive ? board.isActive(c, i) : v.cur === i;
-    return `<div class="pl${on ? ' cur' : ''}" style="--pc:${cols[i]}"><span class="bar"></span><span class="pn"><b>${esc(c.nameOf(i))}${p.bot ? ` <i>${BOT_LEVELS[p.level]}</i>` : ''}</b><small>${esc(board.seatNote(c, i))}</small></span>${typeof p.score === 'number' ? `<span class="sc">${p.score}</span>` : ''}</div>`;
+    return `<div class="pl${on ? ' cur' : ''}" style="--pc:${cols[i]}"><span class="bar"></span><span class="pn"><b>${rankTag(p.bot ? null : p.id)}${esc(c.nameOf(i))}${p.bot ? ` <i>${BOT_LEVELS[p.level]}</i>` : ''}</b><small>${esc(board.seatNote(c, i))}</small></span>${typeof p.score === 'number' ? `<span class="sc">${p.score}</span>` : ''}</div>`;
   }).join(''));
   put('#tname', `${esc(T!.settings.name)}${v.ladder ? ` <span class="tag rk">Ranked · ${esc(LADDERS[v.ladder as LadderId]?.label ?? '')}</span>` : ' <span class="tag">Casual</span>'}`);
   const last = v.log[v.log.length - 1];
@@ -216,7 +217,7 @@ function renderWaiting() {
   const invited = bridge.invited(t.roomId, t.seats.map(s => s.id)).filter(i => i.status !== 'declined').length;
   const host = t.seats[t.you ?? -1]?.host;
   $('#wTitle').textContent = `${t.settings.name}: waiting for players`;
-  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
+  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name) + rankTag(s.id)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
     bridge.invitedHtml(t.roomId, t.seats.map(s => s.id)) +
     Array.from({ length: Math.max(0, t.settings.players - t.seats.length - invited) }, () => '<div class="seatrow note">Empty seat: a bot fills it at the start</div>').join(''));
   $('#wRules').innerHTML = t.summary.map(x => `<li>${esc(x)}</li>`).join('');
@@ -225,7 +226,7 @@ function renderWaiting() {
   $<HTMLButtonElement>('#wBot').disabled = t.seats.length >= t.settings.players;
   $('#wNote').textContent = host ? 'Family members can join from the lobby. Start now and bots fill the empty seats.' : t.spectator ? 'You will watch once the host starts.' : 'Waiting for the host to start the game.';
   const lad = t.ladder ? LADDERS[t.ladder as LadderId]?.label : null;
-  $('#wRank').textContent = lad ? `Ranked on the ${lad} ladder (official rules). Ratings move when two or more people play.` : 'Casual game: ratings do not change.';
+  $('#wRank').textContent = lad ? `Ranked on the ${lad} ladder (official rules). Ranks move when two or more people play.` : 'Casual game: ranks do not change.';
 }
 
 /** A big word over the board ("FOUR IN A ROW!"). */
@@ -249,16 +250,16 @@ function showResult(update = false) {
   const { v, cols } = c;
   const order = [...v.final!].sort((a, b) => a.place - b.place);
   const mine = order.find(f => f.seat === T!.you);
-  const delta = (seat: number) => { const pid = result.seats.find((s: any) => s.seat === seat)?.playerId; const r = ratings?.ratings?.find((x: any) => x.playerId === pid); return r ? r.after - r.before : null; };
+  const delta = (seat: number) => { const pid = result.seats.find((s: any) => s.seat === seat)?.playerId; const r = ratings?.ratings?.find((x: any) => x.playerId === pid); return rankDelta(r); };
   const ord = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
   const title = board.resultTitle?.(c) ?? (T!.spectator ? `${esc(v.players[order[0].seat].name)} wins` : mine?.place === 1 ? (order.filter(f => f.place === 1).length > 1 ? 'A shared win!' : 'You win!') : `You finished ${ord[mine?.place ?? 0] ?? ''}`);
-  const note = T!.spectator ? 'You watched as a spectator, so your record does not change.' : result.ranked ? (!ratings ? 'Sending the result to your launcher…' : ratings.ratings?.length ? 'Ratings updated by your launcher.' : (result.seats.filter((x: any) => !x.bot).length < 2 ? 'Saved as a win or loss. Ratings only move when two or more people play.' : 'Saved by your launcher.')) : 'Casual game: wins and losses count, ratings do not change.';
+  const note = T!.spectator ? 'You watched as a spectator, so your record does not change.' : result.ranked ? (!ratings ? 'Sending the result to your launcher…' : ratings.ratings?.length ? 'Ranks updated by your launcher.' : (result.seats.filter((x: any) => !x.bot).length < 2 ? 'Saved as a win or loss. Ranks only move when two or more people play.' : 'Saved by your launcher.')) : 'Casual game: wins and losses count, ranks do not change.';
   const rc = board.resultCols(c);
-  const head = `<tr><th>Player</th>${rc.head.map(h => `<th class="num">${esc(h)}</th>`).join('')}${result.ranked ? '<th class="num">Rating</th>' : ''}</tr>`;
+  const head = `<tr><th>Player</th>${rc.head.map(h => `<th class="num">${esc(h)}</th>`).join('')}${result.ranked ? '<th class="num">Rank</th>' : ''}</tr>`;
   const rows = order.map(f => {
     const p = v.players[f.seat], d = delta(f.seat);
     const rate = result.ranked ? `<td class="num ${d === null ? '' : d >= 0 ? 'pos' : 'neg'}">${d === null ? '' : (d >= 0 ? '+' : '') + d}</td>` : '';
-    return `<tr class="${f.seat === T!.you ? 'me' : ''}"><td><span class="sw" style="background:${cols[f.seat]}"></span>${f.place}. ${esc(c.nameOf(f.seat))}${p.bot ? ' <span class="note">bot</span>' : ''}</td>${rc.cells(f.seat).map(x => `<td class="num">${x}</td>`).join('')}${rate}</tr>`;
+    return `<tr class="${f.seat === T!.you ? 'me' : ''}"><td><span class="sw" style="background:${cols[f.seat]}"></span>${f.place}. ${rankTag(p.bot ? null : p.id)}${esc(c.nameOf(f.seat))}${p.bot ? ' <span class="note">bot</span>' : ''}</td>${rc.cells(f.seat).map(x => `<td class="num">${x}</td>`).join('')}${rate}</tr>`;
   }).join('');
   const host = T!.seats[T!.you ?? -1]?.host;
   void ask(title, `<p>${esc((v.phase as any).reason ?? result.endReason)}.</p><div class="scroll"><table class="res">${head}${rows}</table></div><p class="note">${note}</p>
